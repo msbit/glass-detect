@@ -4,6 +4,9 @@ Meta Ray-Ban glasses detector
 Created by sh4d0wm45k of THE NEW RADICALS
 */
 
+#include <algorithm>
+#include <array>
+
 #include <BLEDevice.h>
 #include <BLEUtils.h>
 #include <BLEScan.h>
@@ -18,21 +21,30 @@ volatile bool foundGlasses = false;
 
 // --- Meta/Facebook MAC prefixes ---
 // Add more!
-const char* metaPrefixes[] = {
+std::array<const char *, 4> prefixes{
 	"7C:2A:9E",
 	"CC:66:0A",
 	"F4:03:43",
 	"5C:E9:1E"
 };
-const int prefixCount = sizeof(metaPrefixes) / sizeof(metaPrefixes[0]);
+
+std::array<const char *, 2> parts{
+	"Ray-Ban",
+	"Meta"
+};
 
 bool macStartsWithMetaPrefix(const String &mac) {
-	for (int i = 0; i < prefixCount; i++) {
-		if (mac.startsWith(metaPrefixes[i])) {
-			return true;
-		}
-	}
-	return false;
+	return std::any_of(
+		prefixes.cbegin(), prefixes.cend(),
+		[&mac](const char *prefix){ return mac.startsWith(prefix); }
+	);
+}
+
+bool nameContainsMetaPart(const String &name) {
+	return std::any_of(
+		parts.cbegin(), parts.cend(),
+		[&name](const char *part){ return name.indexOf(part) != -1; }
+	);
 }
 
 class MyAdvertisedDeviceCallbacks : public BLEAdvertisedDeviceCallbacks {
@@ -44,10 +56,7 @@ class MyAdvertisedDeviceCallbacks : public BLEAdvertisedDeviceCallbacks {
 		String name = advertisedDevice.getName().c_str();
 		String mac  = advertisedDevice.getAddress().toString().c_str();
 
-		bool detectedByName =
-			(name.indexOf("Ray-Ban") != -1 ||
-			 name.indexOf("Meta")    != -1);
-
+		bool detectedByName   = nameContainsMetaPart(name);
 		bool detectedByPrefix = macStartsWithMetaPrefix(mac);
 
 		if (detectedByName || detectedByPrefix) {
